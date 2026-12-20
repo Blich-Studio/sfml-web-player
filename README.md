@@ -2,7 +2,7 @@
 
 Build a C++ SFML game for the browser, embed it in Vue 3 or plain TypeScript, or export a standalone ZIP for itch.io. Your game keeps its own `main()`, window, event loop and drawing code. The player runs WebAssembly and renders through WebGL without SDL.
 
-[Quick start](#quick-start) · [Add a game](#add-a-game) · [Player API](docs/player-api.md) · [itch.io](#publish-on-itchio) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [Add a game](#add-a-game) · [Publishing](#publishing) · [Player API](docs/player-api.md) · [Contributing](CONTRIBUTING.md)
 
 ![Orbit Breaker running in the Vue player with score, lives and playback controls](docs/orbit-breaker.png)
 
@@ -56,31 +56,7 @@ Omit `ASSETS` for games without packaged files. The directory is mounted at `/as
 
 Restart `npm run dev` after adding a target. Select it from the game switcher or open `/?game=my_game`. The player reads the canvas dimensions from SFML. Games that draw their own interface need no extra JavaScript exports.
 
-To build and test just this game, use its standalone page.
-
-```sh
-npm run build:itch -- my_game
-npm run preview -- --outDir releases/my_game
-```
-
-To embed it in your own Vue app, run `npm run build:wasm` and serve the generated game files together. A component next to [SfmlGame.vue](src/SfmlGame.vue) can mount the JS loader directly.
-
-```vue
-<script setup lang="ts">
-import { ref } from 'vue'
-import SfmlGame from './SfmlGame.vue'
-
-const player = ref<InstanceType<typeof SfmlGame>>()
-</script>
-
-<template>
-  <SfmlGame ref="player" src="./games/my_game.js" title="My game"
-    @ready="player?.focus()" @error="console.error" />
-  <button @click="player?.restart()">Restart</button>
-</template>
-```
-
-The [player API](docs/player-api.md) covers the files to copy, plain TypeScript, events, pause and optional C++ exports.
+See [Publishing](#publishing) to embed this target in an app or build a standalone page.
 
 ### Keep an external game private
 
@@ -96,7 +72,95 @@ sfml_web_game(my_game
 
 Local targets appear in the development server. Keep that server private. The production demo includes only Orbit Breaker, and standalone builds contain only the selected target. Keep private assets out of the repository and review the contents of a ZIP before distributing it.
 
-## Publish on itch.io
+## Publishing
+
+Choose where players will open the game. The examples use the included `orbit` target. Substitute your target name in commands and loader URLs.
+
+| Where the game runs | Build in this repository | What to publish |
+| --- | --- | --- |
+| [Vue 3 app](#vue-3) | `npm run build:wasm` | Your app with the `SfmlGame` component and game files |
+| [Direct TypeScript](#direct-typescript) | `npm run build:wasm` | Your site with the `mountSfml` runtime and game files |
+| [itch.io](#publish-on-itchio) | `npm run build:itch -- orbit` | The generated `releases/orbit.zip` |
+
+### Prepare the files for Vue or TypeScript
+
+For itch.io, [skip to the ZIP instructions](#publish-on-itchio). For an existing web app, run the following from the player repository. Set `app` to your app's root directory. These examples use [Vite's public directory](https://vite.dev/guide/assets.html#the-public-directory).
+
+```sh
+app=../my-site
+target=orbit
+npm run build:wasm
+mkdir -p "$app/src/sfml" "$app/public/games"
+cp src/player.ts "$app/src/sfml/"
+cp -R src/runtime "$app/src/sfml/"
+cp "public/games/$target.js" "public/games/$target.wasm" "$app/public/games/"
+if [ -f "public/games/$target.data" ]; then
+  cp "public/games/$target.data" "$app/public/games/"
+fi
+cp LICENSE "$app/public/sfml-web-player-license.txt"
+cp public/third-party-notices.txt "$app/public/"
+```
+
+Keep each game's files together on the same origin as your page. Pass the **JS loader** to the player. It finds the Wasm and optional data beside it. Repeat the build and copy step after C++ or asset changes.
+
+For both integrations, run `npm run build` **in your app** after adding the code below. Deploy the contents of its `dist/` directory to your web host. Serve `.wasm` as `application/wasm`. If your site lives under a path such as `/arcade/`, set [Vite's base path](https://vite.dev/guide/build.html#public-base-path) accordingly. The snippets use `import.meta.env.BASE_URL` to keep loader URLs under that path.
+
+### Vue 3
+
+Also copy [SfmlGame.vue](src/SfmlGame.vue) from the player repository.
+
+```sh
+cp src/SfmlGame.vue "$app/src/sfml/"
+```
+
+In your app's `src/App.vue`, mount the component. It follows the canvas aspect ratio and cleans up when Vue unmounts it.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import SfmlGame from './sfml/SfmlGame.vue'
+
+const player = ref<InstanceType<typeof SfmlGame>>()
+const src = `${import.meta.env.BASE_URL}games/orbit.js`
+</script>
+
+<template>
+  <SfmlGame ref="player" :src="src" title="Orbit Breaker"
+    @ready="player?.focus()" @error="console.error" />
+  <button @click="player?.restart()">Restart</button>
+</template>
+```
+
+To publish the included Vue demo as-is, run `npm run build` in **this repository** and deploy its `dist/`. That build includes Orbit Breaker, the toolbar, the score display and the source viewer.
+
+### Direct TypeScript
+
+Use [mountSfml](src/player.ts) without Vue. Give the player a sized container in your app's `index.html`.
+
+```html
+<div id="game" style="position:relative;overflow:hidden;width:100%;aspect-ratio:16/9"></div>
+<script type="module" src="/src/main.ts"></script>
+```
+
+Mount the game in `src/main.ts`. Adjust the container's aspect ratio for your game.
+
+```ts
+import { mountSfml } from './sfml/player'
+
+const host = document.querySelector<HTMLElement>('#game')!
+const player = mountSfml(host, {
+  src: `${import.meta.env.BASE_URL}games/orbit.js`,
+  title: 'Orbit Breaker',
+  onReady: () => player.focus(),
+  onError: console.error,
+})
+```
+
+Call `player.destroy()` before removing or replacing the game. The [player API](docs/player-api.md) covers pause, resume, events and custom overlays. Both minimal embeds show the SFML canvas. Orbit Breaker's HTML score and lives display comes from its [optional adapter](src/games/orbit.ts).
+
+### Publish on itch.io
+
+Build a standalone game page directly from this repository. No separate web app is needed.
 
 ```sh
 npm run build:itch -- orbit
