@@ -123,3 +123,7 @@ This project builds C++20 source using a [pinned community port of SFML 3.1](htt
 | Keyboard controls do nothing | Click the game canvas. Tab moves focus out of the player. |
 
 For setup problems or reproducible bugs, see the [contribution guide](CONTRIBUTING.md) or [open an issue](https://github.com/Blich-Studio/sfml-web-player/issues).
+
+## License
+
+SFML Web Player is available under the [MIT License](LICENSE). The demo and standalone builds include a copy as `sfml-web-player-license.txt`. Third-party components retain their [own licenses](public/third-party-notices.txt).

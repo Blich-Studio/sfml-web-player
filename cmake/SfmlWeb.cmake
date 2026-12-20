@@ -54,6 +54,7 @@ function(sfml_web_outputs target)
         COMMAND "${CMAKE_COMMAND}" -E rm -rf "${stage}"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${stage}/games"
         COMMAND "${CMAKE_COMMAND}" -E copy ${artifacts} "${stage}/games"
+        COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_SOURCE_DIR}/LICENSE" "${stage}/sfml-web-player-license.txt"
         COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_SOURCE_DIR}/public/third-party-notices.txt" "${stage}"
         VERBATIM)
 endfunction()

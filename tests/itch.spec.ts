@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { PNG } from 'pngjs'
@@ -17,6 +17,7 @@ for (const game of ['asset-check', 'orbit']) {
     const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
     expect(files).toContain('index.html')
     expect(files).toContain('third-party-notices.txt')
+    expect(readFileSync(join(root, 'sfml-web-player-license.txt'), 'utf8')).toBe(readFileSync('LICENSE', 'utf8'))
     expect(files.some(name => /\.(vue|cpp|hpp|cc|map)$/.test(name))).toBe(false)
     if (fixture) expect(files.filter(name => /OrbitHud|\.woff2?$/.test(name))).toEqual([])
     const artifacts = [`${game}.js`, `${game}.wasm`]
